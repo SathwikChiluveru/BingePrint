@@ -532,6 +532,9 @@ function GroupsContent() {
             <p className="mt-2" style={{ color: "var(--color-text-secondary)" }}>
               Enter the code your friend sent you.
             </p>
+            <p className="mt-2 text-sm" style={{ color: "var(--color-muted)" }}>
+              Your Netflix file stays on this device. Joining shares only your computed viewing stats with this group.
+            </p>
           </div>
           <label className="flex flex-col gap-2">
             <span className="text-sm font-medium" style={{ color: "var(--color-muted)" }}>

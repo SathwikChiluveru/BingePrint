@@ -15,6 +15,9 @@ test("a malformed invite code is rejected before any lookup", async ({ page }) =
 });
 
 test("a well-formed but unknown invite code says no group uses it", async ({ page }) => {
+  await page.route("**/api/groups/lookup?code=k7mq4xhr2p", (route) =>
+    route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: "Group not found" }) }),
+  );
   await page.goto("/groups?join=k7mq4xhr2p");
   await expect(page.getByText(/No group uses the code/)).toBeVisible({ timeout: 15_000 });
 });
