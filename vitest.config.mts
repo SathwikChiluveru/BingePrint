@@ -1,5 +1,4 @@
-import react from "@vitejs/plugin-react";
-import tsconfigPaths from "vite-tsconfig-paths";
+﻿import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
 // Full exports log UTC start times and the parser reads them as UTC; pinning the test clock to
@@ -14,7 +13,8 @@ const domTests = [
 ];
 
 export default defineConfig({
-  plugins: [tsconfigPaths(), react()],
+  plugins: [react()],
+  resolve: { tsconfigPaths: true },
   test: {
     setupFiles: ["tests/setup/vitest.setup.ts"],
     restoreMocks: true,
