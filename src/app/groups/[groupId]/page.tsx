@@ -178,7 +178,7 @@ function GroupDetail() {
     let cancelled = false;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), LOAD_TIMEOUT_MS);
-    // Non-members (signed in or not) can only see a group through its invite code (migrations 002/003).
+    // Signed-in non-members need an invite code to see the group preview.
     // The URL's ?code= wins; otherwise a fresh saved invite for this group. Expired invites are dropped.
     const { pendingInvite, setPendingInvite: clearInvite } = useAutoplayedStore.getState();
     const freshInvite = isPendingInviteFresh(pendingInvite) ? pendingInvite : null;

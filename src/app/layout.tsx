@@ -40,7 +40,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
       {/* Extensions like Grammarly add attributes to <body> before hydration */}
       <body suppressHydrationWarning>{children}</body>
     </html>

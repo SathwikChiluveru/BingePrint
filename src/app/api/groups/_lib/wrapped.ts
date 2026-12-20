@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { NextRequest } from "next/server";
 import { teaserNickname, type OwnerTeaser } from "@/lib/supabase/groups";
@@ -91,13 +90,28 @@ export type ReadJsonResult =
 export async function readJson(request: NextRequest): Promise<ReadJsonResult> {
   const declared = Number(request.headers.get("content-length") ?? "0");
   if (declared > MAX_REQUEST_BYTES) return { ok: false, status: 413, error: "Request too large" };
-  let raw: string;
+  const reader = request.body?.getReader();
+  if (!reader) return { ok: false, status: 400, error: "Invalid body" };
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let size = 0;
+  let raw = "";
   try {
-    raw = await request.text();
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_REQUEST_BYTES) {
+        void reader.cancel().catch(() => {});
+        return { ok: false, status: 413, error: "Request too large" };
+      }
+      raw += decoder.decode(value, { stream: true });
+    }
+    raw += decoder.decode();
   } catch {
     return { ok: false, status: 400, error: "Invalid body" };
+  } finally {
+    reader.releaseLock();
   }
-  if (raw.length > MAX_REQUEST_BYTES) return { ok: false, status: 413, error: "Request too large" };
   try {
     return { ok: true, body: JSON.parse(raw) };
   } catch {
@@ -128,16 +142,6 @@ function teaserStats(s: WrappedSummary): OwnerTeaser {
     };
   }
   return { personality: s.personality, statValue: `${hours}h`, statLabel: "of Netflix watched" };
-}
-
-/**
- * Opaque per-client key for the database-side preview limiter (migration 003): a SHA-256 of the
- * client IP, so the raw IP never reaches the database. Set INVITE_PREVIEW_SALT so the digest can't
- * be reversed by hashing the whole IPv4 space.
- */
-export function clientKey(request: NextRequest): string {
-  const salt = process.env.INVITE_PREVIEW_SALT ?? "autoplayed-invite-preview";
-  return createHash("sha256").update(`${salt}:${clientIp(request)}`).digest("hex");
 }
 
 /** Best-effort client key for the in-memory limiter. x-real-ip is set by the platform proxy. */

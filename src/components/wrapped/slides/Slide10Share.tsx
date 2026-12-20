@@ -62,7 +62,7 @@ const BLOCKED_MESSAGE =
 const PRESS_AND_HOLD = "Press and hold the card to save it.";
 // One line at 375px under the create CTA (the long TEASER_DISCLOSURE wraps to two and pushes the
 // secondary row below the fold at 375x548). Same two facts: stats only, and the invite page teaser.
-const SHORT_DISCLOSURE = "Stats, never your file. Invites show your name and personality.";
+const SHORT_DISCLOSURE = "Stats, never your file. Invites show your name, personality and one stat.";
 // A slow or hung group check stops waiting after this. The card can be shared without its code
 // meanwhile, so the check never holds the CTA.
 const GROUP_CHECK_TIMEOUT_MS = 4000;

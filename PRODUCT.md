@@ -27,7 +27,7 @@ Autoplayed turns a Netflix viewing-history CSV into an animated "wrapped" slides
   - Quick export: netflix.com/viewingactivity, "Download all", producing `NetflixViewingHistory.csv` (columns `Title,Date`, date only).
   - Full data request: Account > Security & Privacy > Download your personal information, producing `CONTENT_INTERACTION/ViewingActivity.csv` (with start times and durations).
 - Upload happens on desktop or phone. The wrapped slideshow is swipeable and meant to be screenshotted and shared.
-- Groups are joined by an 8-character invite code shared out-of-band (group chats).
+- Groups are joined with a 10-character invite code shared out-of-band (group chats). Older groups can still have 8-character codes.
 
 ## Capabilities and Constraints
 

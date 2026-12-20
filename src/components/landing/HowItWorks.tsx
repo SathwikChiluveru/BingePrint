@@ -104,7 +104,7 @@ function InviteArtifact() {
           border: "1px solid var(--color-border)",
         }}
       >
-        K7QM2XPA
+        K7MQ4XHR2P
       </span>
       <p className="mt-2 text-xs" style={{ color: "var(--color-muted)" }}>
         Sample invite code. Paste yours in the group chat.
@@ -141,8 +141,8 @@ const steps: Step[] = [
     title: "Sit through your reel",
     body: (
       <>
-        Up to ten slides of evidence: watch time, top shows, longest binge, and a personality label you will want to
-        dispute.
+        A personalized run of evidence: watch time, top shows, your longest binge, and a personality label you will
+        want to dispute.
       </>
     ),
     artifact: <ReelArtifact />,

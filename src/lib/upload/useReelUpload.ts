@@ -54,7 +54,9 @@ function fileError(kind: ReelFileErrorKind): ReelFileError {
 }
 
 function generateSessionId() {
-  return Math.random().toString(36).slice(2, 10);
+  // The reel ID keys local-only stats and appears in the URL. Use the browser's CSPRNG so two
+  // uploads cannot plausibly collide and replace each other's saved reel.
+  return crypto.randomUUID().replaceAll("-", "").slice(0, 16);
 }
 
 /** A valid `join` code from the current URL, lowercased like stored codes; null when absent or malformed. */

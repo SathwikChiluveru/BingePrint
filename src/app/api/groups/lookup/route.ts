@@ -2,17 +2,19 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { rateLimit } from "@/lib/rate-limit";
 import { isValidInviteCode, normalizeInviteCode } from "@/lib/supabase/groups";
-import { clientIp, clientKey } from "../_lib/wrapped";
+import { clientIp } from "../_lib/wrapped";
 import { lookupByInviteCode } from "../_lib/lookup";
 
 const noStore = { "Cache-Control": "no-store" };
 
 // GET /api/groups/lookup?code=XXXX → { id, name, invite_code, owner_teaser, preview: true }
-// No sign-in needed: an invitee sees which group they're joining before any login. Rate limited
-// here per IP, then in the database (migration 003: per hashed client key + a global ceiling;
-// signed-in users go through group_by_invite_code's per-user limit instead).
+// Signed-in invite previews are limited by IP here and by account in the database.
 export async function GET(request: NextRequest) {
   const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) {
+    return NextResponse.json({ error: "Sign in to open this invite" }, { status: 401, headers: noStore });
+  }
   if (!(await rateLimit(supabase, `lookup:${clientIp(request)}`, 20, 60_000)).success) {
     return NextResponse.json({ error: "Too many requests" }, { status: 429, headers: noStore });
   }
@@ -22,9 +24,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Invalid invite code" }, { status: 400, headers: noStore });
   }
 
-  const { data: { user } } = await supabase.auth.getUser();
-
-  const result = await lookupByInviteCode(supabase, code, { signedIn: !!user, clientKey: clientKey(request) });
+  const result = await lookupByInviteCode(supabase, code);
   if (!result.ok) {
     const error =
       result.status === 404

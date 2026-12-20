@@ -12,8 +12,8 @@ export const metadata: Metadata = {
 // button yet ("Leave" exists).
 const CONTACT_EMAIL = "sathwikchiluveru@gmail.com";
 
-const LAST_UPDATED = "2026-10-21";
-const LAST_UPDATED_LABEL = "21 October 2026";
+const LAST_UPDATED = "2026-12-20";
+const LAST_UPDATED_LABEL = "20 December 2026";
 
 // The page in three rows, before the detail
 const SUMMARY: { term: string; detail: string }[] = [
@@ -168,7 +168,7 @@ export default function PrivacyPage() {
                 outside the group can read them.
               </li>
               <li>
-                <Strong>Anyone with the invite code</Strong>, signed in or not, can see the group&apos;s name. If the
+                <Strong>Signed-in people with the invite code</Strong> can see the group&apos;s name. If the
                 owner opted in, they also see a teaser: the owner&apos;s nickname in the group, their personality label
                 and one headline number (for example &ldquo;Sam is The Binge Lord&rdquo;). If the owner changes their
                 nickname, the teaser follows. The teaser is on by default when you start a group: the last card of
@@ -189,10 +189,9 @@ export default function PrivacyPage() {
 
           <Section id="limits" title="Rate limits">
             <p>
-              To stop people hammering invite codes or flooding groups, the server counts recent requests. The counters
-              are keyed by a salted SHA-256 hash of your IP address or account id, never the raw value, and are
-              cleared within a day. A record of your recent invite-code lookups is kept against your account for the
-              same reason and cleared after about an hour.
+              To limit repeated requests, the app counts group activity by account and keeps short-lived IP counters
+              in memory. The database uses recent account activity to limit invite lookups and group requests.
+              It does not store IP addresses in those counters.
             </p>
           </Section>
 

@@ -1,10 +1,6 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-// The wrapped reel is readable without an account (its stats live in localStorage). Creating and
-// joining groups is enforced server-side by the /api/groups routes, not here.
-const PROTECTED_ROUTES = ["/groups/create"];
-
 export async function proxy(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
 
@@ -31,24 +27,36 @@ export async function proxy(request: NextRequest) {
 
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
 
   const { pathname } = request.nextUrl;
-  const isProtected = PROTECTED_ROUTES.some((r) => pathname.startsWith(r));
-
-  if (isProtected && !user) {
+  const isApi = pathname === "/api/groups" || pathname.startsWith("/api/groups/");
+  const isMutation = isApi && !["GET", "HEAD", "OPTIONS"].includes(request.method);
+  const origin = request.headers.get("origin");
+  let response = supabaseResponse;
+  if (!user && isApi) {
+    response = NextResponse.json({ error: "Sign in to access groups" }, { status: 401 });
+  } else if (!user) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/auth/login";
     loginUrl.search = "";
     loginUrl.searchParams.set("next", `${pathname}${request.nextUrl.search}`);
-    return NextResponse.redirect(loginUrl);
+    response = NextResponse.redirect(loginUrl);
+  } else if (isMutation && (
+    (origin !== null && origin !== request.nextUrl.origin) ||
+    request.headers.get("sec-fetch-site") === "cross-site"
+  )) {
+    response = NextResponse.json({ error: "Cross-origin request rejected" }, { status: 403 });
   }
 
-  return supabaseResponse;
+  if (response !== supabaseResponse) {
+    supabaseResponse.cookies.getAll().forEach((cookie) => response.cookies.set(cookie));
+  }
+  response.headers.set("Cache-Control", "private, no-store");
+  response.headers.set("Referrer-Policy", "no-referrer");
+  return response;
 }
 
 export const config = {
-  matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
-  ],
+  matcher: ["/groups/:path*", "/api/groups/:path*"],
 };

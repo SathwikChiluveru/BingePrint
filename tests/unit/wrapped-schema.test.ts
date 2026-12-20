@@ -6,7 +6,6 @@ import {
   WrappedDataSchema,
   buildOwnerTeaser,
   clientIp,
-  clientKey,
   readJson,
 } from "@/app/api/groups/_lib/wrapped";
 import { computeWrappedStats } from "@/lib/csv/stats";
@@ -153,7 +152,7 @@ describe("readJson", () => {
   });
 });
 
-describe("clientIp / clientKey", () => {
+describe("clientIp", () => {
   const withHeaders = (h: Record<string, string>) => ({ headers: new Headers(h) }) as unknown as NextRequest;
 
   it("prefers x-real-ip, then the first x-forwarded-for hop", () => {
@@ -162,11 +161,4 @@ describe("clientIp / clientKey", () => {
     expect(clientIp(withHeaders({}))).toBe("unknown");
   });
 
-  it("hashes the IP so the raw value never leaves", () => {
-    const key = clientKey(withHeaders({ "x-real-ip": "1.1.1.1" }));
-    expect(key).toMatch(/^[0-9a-f]{64}$/);
-    expect(key).not.toContain("1.1.1.1");
-    expect(clientKey(withHeaders({ "x-real-ip": "1.1.1.1" }))).toBe(key);
-    expect(clientKey(withHeaders({ "x-real-ip": "1.1.1.2" }))).not.toBe(key);
-  });
 });

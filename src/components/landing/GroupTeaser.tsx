@@ -88,7 +88,7 @@ export function GroupTeaser() {
               Somebody in your group is the Binge Lord. Find out who.
             </h2>
             <p className="mt-5 max-w-[48ch] text-lg leading-relaxed" style={{ color: "var(--color-text-secondary)" }}>
-              Your own reel is the warm-up. Start a group, share the 8-character invite code, and every
+              Your own reel is the warm-up. Start a group, share the 10-character invite code, and every
               friend who joins lands on the same screen, stat for stat. Nobody gets to round down.
             </p>
             {/* One quiet action: the red stays with the hero and the closing call; groups start from the reel's last slide */}

@@ -216,7 +216,7 @@ function GroupsContent() {
       return;
     }
 
-    // The code rides along so the preview (and the join form) works signed out and survives sign-in
+    // Keep the code with the destination so the invite survives a sign-in round trip.
     router.push(`/groups/${encodeURIComponent(group.id)}?code=${encodeURIComponent(code)}`);
   }
 

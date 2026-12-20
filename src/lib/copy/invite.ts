@@ -72,15 +72,15 @@ export const INVITE_CODE_FORMAT_ERROR =
 
 /** One-tap create on the reel's last slide (teaser is on by default there). */
 export const TEASER_DISCLOSURE =
-  "Starts a group with your stats, never your file. Friends with the code see your name and personality.";
+  "Starts a group with your stats, never your file. Friends with the code see your name, personality and one stat.";
 
 /** Label and disclosure for the teaser checkbox on the /groups create form (pre-checked). */
-export const TEASER_CHECKBOX_LABEL = "Show my name and personality on the invite page";
+export const TEASER_CHECKBOX_LABEL = "Show my name, personality and one stat on the invite page";
 
 export function teaserFormDisclosure(personality: string, hasTimeData: boolean | undefined): string {
   // Only an explicit true means real watch times; anything else leads with the exact title count
   const stat = hasTimeData !== true ? "how many titles you've watched" : "your total hours";
-  return `Anyone with your code sees your name, “${personality}” and ${stat}, even before they sign in. On by default; untick to keep it hidden.`;
+  return `Signed-in people with your code can see your name, “${personality}” and ${stat}. Untick to keep it hidden.`;
 }
 
 /** Group page line for members who joined since this device last opened the group. */

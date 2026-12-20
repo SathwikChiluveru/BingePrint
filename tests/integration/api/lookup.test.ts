@@ -27,7 +27,7 @@ function setup(opts: FakeOptions) {
 }
 
 const TEASER = { personality: "The Night Owl", statValue: "120h", statLabel: "of Netflix watched" };
-const PREVIEW_ROW = { id: GROUP_ID, name: "Couch Club", owner_teaser: TEASER };
+const PREVIEW_ROW = { id: GROUP_ID, name: "Couch Club", share_teaser: true, owner_teaser: TEASER };
 
 beforeEach(() => {
   h.limited = [];
@@ -37,39 +37,20 @@ beforeEach(() => {
 
 describe("GET /api/groups/lookup", () => {
   it.each(["", "short", "has spaces!!", "x".repeat(11), "abc_defghi"])(
-    "400 for code %j before any DB call",
+    "400 for code %j without a database lookup",
     async (code) => {
-      const fake = setup({ user: null });
+      const fake = setup({ user: USER });
       const res = await lookup(req(`/api/groups/lookup?code=${encodeURIComponent(code)}`));
       expect(res.status).toBe(400);
-      // Only the (mocked) limiter ran: no auth read, no query, no RPC
-      expect(fake.client.auth.getUser).not.toHaveBeenCalled();
       expect(fake.calls).toHaveLength(0);
       expect(fake.rpcCalls).toHaveLength(0);
     }
   );
 
-  it("works signed out via public_invite_preview with a hashed client key, never the raw IP", async () => {
-    const fake = setup({ user: null, rpc: () => ({ data: [PREVIEW_ROW], error: null }) });
-    // People retype codes in caps with dashes; the route normalizes them
-    const res = await lookup(req(`/api/groups/lookup?code=K7MQ-4XHR-2P`));
-    expect(res.status).toBe(200);
-    expect(res.headers.get("cache-control")).toBe("no-store");
-    expect(await res.json()).toEqual({
-      id: GROUP_ID,
-      name: "Couch Club",
-      invite_code: INVITE_CODE,
-      owner_teaser: TEASER,
-      preview: true,
-    });
-    expect(fake.rpcCalls).toHaveLength(1);
-    const { fn, args } = fake.rpcCalls[0];
-    expect(fn).toBe("public_invite_preview");
-    expect(args.code).toBe(INVITE_CODE);
-    const key = args.client_key as string;
-    expect(key).toMatch(/^[0-9a-f]{64}$/);
-    expect(key).not.toContain(CLIENT_IP);
-    expect(JSON.stringify(fake.rpcCalls)).not.toContain(CLIENT_IP);
+  it("requires sign-in even when a code is supplied", async () => {
+    const fake = setup({ user: null });
+    expect((await lookup(req(`/api/groups/lookup?code=${INVITE_CODE}`))).status).toBe(401);
+    expect(fake.rpcCalls).toHaveLength(0);
   });
 
   it("passes the owner nickname through and drops junk keys, blank or placeholder names", async () => {
@@ -82,26 +63,16 @@ describe("GET /api/groups/lookup", () => {
       [{ ...TEASER, personality: "The Genre Surfer" }, { ...TEASER, personality: "The Channel Surfer" }],
     ];
     for (const [stored, shown] of cases) {
-      setup({ user: null, rpc: () => ({ data: [{ ...PREVIEW_ROW, owner_teaser: stored }], error: null }) });
+      setup({ user: USER, rpc: () => ({ data: [{ ...PREVIEW_ROW, owner_teaser: stored }], error: null }) });
       const res = await lookup(req(`/api/groups/lookup?code=${INVITE_CODE}`));
       expect((await res.json()).owner_teaser).toEqual(shown);
     }
   });
 
   it("drops a teaser whose nickname is not a string", async () => {
-    setup({ user: null, rpc: () => ({ data: [{ ...PREVIEW_ROW, owner_teaser: { ...TEASER, nickname: 5 } }], error: null }) });
+    setup({ user: USER, rpc: () => ({ data: [{ ...PREVIEW_ROW, owner_teaser: { ...TEASER, nickname: 5 } }], error: null }) });
     const res = await lookup(req(`/api/groups/lookup?code=${INVITE_CODE}`));
     expect((await res.json()).owner_teaser).toBeNull();
-  });
-
-  it("gives the same client the same key, and a different client a different one", async () => {
-    const fake = setup({ user: null, rpc: () => ({ data: [PREVIEW_ROW], error: null }) });
-    await lookup(req(`/api/groups/lookup?code=${INVITE_CODE}`));
-    await lookup(req(`/api/groups/lookup?code=${INVITE_CODE}`));
-    await lookup(req(`/api/groups/lookup?code=${INVITE_CODE}`, { headers: { "x-real-ip": "198.51.100.9" } }));
-    const keys = fake.rpcCalls.map((c) => c.args.client_key);
-    expect(keys[0]).toBe(keys[1]);
-    expect(keys[2]).not.toBe(keys[0]);
   });
 
   it("uses group_by_invite_code when signed in and hides an opted-out teaser", async () => {
@@ -119,20 +90,19 @@ describe("GET /api/groups/lookup", () => {
     [{ data: [], error: null }, 404],
     [{ data: null, error: { code: "PT429", message: "rate_limited" } }, 429],
     [{ data: null, error: { code: "PT401", message: "sign_in_required" } }, 401],
-    [{ data: null, error: { code: "PGRST202", message: "function missing" } }, 401],
+    [{ data: null, error: { code: "PGRST202", message: "function missing" } }, 500],
     [{ data: null, error: { code: "XX000", message: "boom" } }, 500],
-  ])("maps signed-out RPC result %j to %i", async (result, status) => {
-    setup({ user: null, rpc: () => result });
+  ])("maps signed-in RPC result %j to %i", async (result, status) => {
+    setup({ user: USER, rpc: () => result });
     expect((await lookup(req(`/api/groups/lookup?code=${INVITE_CODE}`))).status).toBe(status);
   });
 
   it("429 from the per-IP limiter before the lookup RPC", async () => {
-    const fake = setup({ user: null });
+    const fake = setup({ user: USER });
     h.limited = ["lookup:"];
     const res = await lookup(req(`/api/groups/lookup?code=${INVITE_CODE}`));
     expect(res.status).toBe(429);
     expect(fake.rpcCalls).toHaveLength(0);
-    expect(fake.client.auth.getUser).not.toHaveBeenCalled();
     expect(vi.mocked(rateLimit).mock.calls[0][0]).toBe(fake.client);
     expect(vi.mocked(rateLimit).mock.calls[0][1]).toBe(`lookup:${CLIENT_IP}`);
   });
@@ -171,19 +141,11 @@ describe("GET /api/groups/[groupId]", () => {
     expect(fake.rpcCalls[0].fn).toBe("group_by_invite_code");
   });
 
-  it("signed-out visitor with the code gets a preview via public_invite_preview", async () => {
-    const fake = setup({ user: null, rpc: () => ({ data: [PREVIEW_ROW], error: null }) });
-    const res = await get(`/api/groups/${GROUP_ID}?code=${INVITE_CODE}`);
-    expect(res.status).toBe(200);
-    expect((await res.json()).members).toEqual([]);
+  it.each(["", "?code=" + INVITE_CODE])("signed out with query %j: 401", async (query) => {
+    const fake = setup({ user: null });
+    expect((await get(`/api/groups/${GROUP_ID}${query}`)).status).toBe(401);
+    expect(fake.rpcCalls).toHaveLength(0);
     expect(fake.calls).toHaveLength(0);
-    expect(fake.rpcCalls[0].fn).toBe("public_invite_preview");
-    expect(fake.rpcCalls[0].args.client_key).toMatch(/^[0-9a-f]{64}$/);
-  });
-
-  it("signed out without a code: 401", async () => {
-    setup({ user: null });
-    expect((await get(`/api/groups/${GROUP_ID}`)).status).toBe(401);
   });
 
   it("signed-in non-member without a code: 404", async () => {
@@ -193,7 +155,7 @@ describe("GET /api/groups/[groupId]", () => {
   });
 
   it("a code for a different group: 404, never that group's preview", async () => {
-    setup({ user: null, rpc: () => ({ data: [{ ...PREVIEW_ROW, id: OTHER_GROUP_ID }], error: null }) });
+    setup({ user: USER, rpc: () => ({ data: [{ ...PREVIEW_ROW, id: OTHER_GROUP_ID }], error: null }) });
     const res = await get(`/api/groups/${GROUP_ID}?code=${INVITE_CODE}`);
     expect(res.status).toBe(404);
     expect(JSON.stringify(await res.json())).not.toContain("Couch Club");
@@ -205,12 +167,12 @@ describe("GET /api/groups/[groupId]", () => {
   });
 
   it("429 from the preview limiter and from the database limiter", async () => {
-    setup({ user: null, rpc: () => ({ data: [PREVIEW_ROW], error: null }) });
+    setup({ user: USER, rpc: () => ({ data: [PREVIEW_ROW], error: null }) });
     h.limited = ["lookup:"];
     expect((await get(`/api/groups/${GROUP_ID}?code=${INVITE_CODE}`)).status).toBe(429);
 
     h.limited = [];
-    setup({ user: null, rpc: () => ({ data: null, error: { code: "PT429", message: "rate_limited" } }) });
+    setup({ user: USER, rpc: () => ({ data: null, error: { code: "PT429", message: "rate_limited" } }) });
     expect((await get(`/api/groups/${GROUP_ID}?code=${INVITE_CODE}`)).status).toBe(429);
   });
 });
